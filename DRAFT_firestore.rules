@@ -1,0 +1,414 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Deny all reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global Security Primitives
+    // ---------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() &&
+        request.auth.token.email == 'moamenhussien88@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPeriodKey(key) {
+      return key is string && key.size() == 7 && key.matches('^[0-9]{4}-[0-9]{2}$');
+    }
+
+    function isNonNegNumber(val) {
+      return (val is int || val is float) && val >= 0;
+    }
+
+    function isPositiveNumber(val) {
+      return (val is int || val is float) && val > 0;
+    }
+
+    // ---------------------------------------------------------
+    // Entity Validation Blueprints
+    // ---------------------------------------------------------
+    function isValidWarehouse(data) {
+      return data.keys().hasAll([
+          'ownerId', 'code', 'name', 'type', 'location', 'managerName', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'code', 'name', 'type', 'location', 'managerName', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.code is string && data.code.size() >= 2 && data.code.size() <= 40
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.type in ['factory_raw', 'factory_finished', 'restaurant_branch']
+        && data.location is string && data.location.size() <= 120
+        && data.managerName is string && data.managerName.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidItem(data) {
+      return data.keys().hasAll([
+          'ownerId', 'sku', 'name', 'category', 'unit', 'standardCost',
+          'actualAvgCost', 'minStockLevel', 'itemKind', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'sku', 'name', 'category', 'unit', 'standardCost',
+          'actualAvgCost', 'minStockLevel', 'itemKind', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.sku is string && data.sku.size() >= 2 && data.sku.size() <= 40
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.category in [
+          'لحوم ودواجن',
+          'حبوب وبقوليات',
+          'زيوت وطحينة',
+          'بهارات وإضافات',
+          'منتجات مصنعة',
+          'تغليف ومستهلكات'
+        ]
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 20
+        && isNonNegNumber(data.standardCost)
+        && isNonNegNumber(data.actualAvgCost)
+        && isNonNegNumber(data.minStockLevel)
+        && data.itemKind in ['raw', 'semi_finished', 'finished', 'packaging']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInventoryCount(data) {
+      return data.keys().hasAll([
+          'ownerId', 'periodKey', 'warehouseId', 'itemId', 'unitCost',
+          'openingQty', 'purchasesInQty', 'transfersOutQty', 'theoreticalUsageQty',
+          'actualEndingQty', 'varianceReason', 'notes', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'periodKey', 'warehouseId', 'itemId', 'unitCost',
+          'openingQty', 'purchasesInQty', 'transfersOutQty', 'theoreticalUsageQty',
+          'actualEndingQty', 'varianceReason', 'notes', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidPeriodKey(data.periodKey)
+        && isValidId(data.warehouseId)
+        && isValidId(data.itemId)
+        && isNonNegNumber(data.unitCost)
+        && isNonNegNumber(data.openingQty)
+        && isNonNegNumber(data.purchasesInQty)
+        && isNonNegNumber(data.transfersOutQty)
+        && isNonNegNumber(data.theoreticalUsageQty)
+        && isNonNegNumber(data.actualEndingQty)
+        && data.varianceReason in ['none', 'prep_waste', 'spoilage', 'count_error', 'unrecorded_issue', 'evaporation']
+        && data.notes is string && data.notes.size() <= 300
+        && data.status in ['open', 'audited']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRecipeIngredientElement(el) {
+      return el is map
+        && el.keys().hasAll(['itemId', 'itemName', 'qty', 'unit', 'unitCost'])
+        && el.keys().hasOnly(['itemId', 'itemName', 'qty', 'unit', 'unitCost'])
+        && isValidId(el.itemId)
+        && el.itemName is string && el.itemName.size() >= 1 && el.itemName.size() <= 120
+        && isPositiveNumber(el.qty)
+        && el.unit is string && el.unit.size() >= 1 && el.unit.size() <= 20
+        && isNonNegNumber(el.unitCost);
+    }
+
+    function isValidRecipe(data) {
+      return data.keys().hasAll([
+          'ownerId', 'code', 'name', 'scope', 'outputItemId', 'batchYieldQty',
+          'yieldUnit', 'directLaborCost', 'overheadCost', 'sellingPrice',
+          'ingredients', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'code', 'name', 'scope', 'outputItemId', 'batchYieldQty',
+          'yieldUnit', 'directLaborCost', 'overheadCost', 'sellingPrice',
+          'ingredients', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.code is string && data.code.size() >= 2 && data.code.size() <= 40
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.scope in ['factory_bom', 'restaurant_dish']
+        && data.outputItemId is string && data.outputItemId.size() <= 128
+        && isPositiveNumber(data.batchYieldQty)
+        && data.yieldUnit is string && data.yieldUnit.size() >= 1 && data.yieldUnit.size() <= 20
+        && isNonNegNumber(data.directLaborCost)
+        && isNonNegNumber(data.overheadCost)
+        && isNonNegNumber(data.sellingPrice)
+        && data.ingredients is list
+        && data.ingredients.size() >= 1
+        && data.ingredients.size() <= 25
+        && isValidRecipeIngredientElement(data.ingredients[0])
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransfer(data) {
+      return data.keys().hasAll([
+          'ownerId', 'referenceNo', 'periodKey', 'fromWarehouseId', 'toWarehouseId',
+          'itemId', 'quantity', 'unitCost', 'transferDate', 'status', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'referenceNo', 'periodKey', 'fromWarehouseId', 'toWarehouseId',
+          'itemId', 'quantity', 'unitCost', 'transferDate', 'status', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.referenceNo is string && data.referenceNo.size() >= 2 && data.referenceNo.size() <= 40
+        && isValidPeriodKey(data.periodKey)
+        && isValidId(data.fromWarehouseId)
+        && isValidId(data.toWarehouseId)
+        && data.fromWarehouseId != data.toWarehouseId
+        && isValidId(data.itemId)
+        && isPositiveNumber(data.quantity)
+        && isNonNegNumber(data.unitCost)
+        && data.transferDate is string && data.transferDate.size() >= 8 && data.transferDate.size() <= 32
+        && data.status in ['pending', 'completed', 'cancelled']
+        && data.notes is string && data.notes.size() <= 240
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProductionBatch(data) {
+      return data.keys().hasAll([
+          'ownerId', 'batchCode', 'periodKey', 'recipeId', 'recipeName',
+          'plannedQty', 'actualYieldQty', 'standardBatchCost', 'actualMaterialCost',
+          'actualLaborOverhead', 'batchDate', 'status', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'batchCode', 'periodKey', 'recipeId', 'recipeName',
+          'plannedQty', 'actualYieldQty', 'standardBatchCost', 'actualMaterialCost',
+          'actualLaborOverhead', 'batchDate', 'status', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.batchCode is string && data.batchCode.size() >= 2 && data.batchCode.size() <= 40
+        && isValidPeriodKey(data.periodKey)
+        && isValidId(data.recipeId)
+        && data.recipeName is string && data.recipeName.size() >= 2 && data.recipeName.size() <= 120
+        && isPositiveNumber(data.plannedQty)
+        && isNonNegNumber(data.actualYieldQty)
+        && isNonNegNumber(data.standardBatchCost)
+        && isNonNegNumber(data.actualMaterialCost)
+        && isNonNegNumber(data.actualLaborOverhead)
+        && data.batchDate is string && data.batchDate.size() >= 8 && data.batchDate.size() <= 32
+        && data.status in ['in_progress', 'completed']
+        && data.notes is string && data.notes.size() <= 240
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---------------------------------------------------------
+    // Collection Rules
+    // ---------------------------------------------------------
+    match /warehouses/{warehouseId} {
+      allow get: if isSignedIn() && isValidId(warehouseId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(warehouseId)
+        && isValidWarehouse(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(warehouseId)
+        && existing().ownerId == request.auth.uid
+        && isValidWarehouse(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['code', 'name', 'type', 'location', 'managerName', 'updatedAt'])
+        );
+      allow delete: if isVerifiedUser() && isValidId(warehouseId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /items/{itemId} {
+      allow get: if isSignedIn() && isValidId(itemId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(itemId)
+        && isValidItem(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(itemId)
+        && existing().ownerId == request.auth.uid
+        && isValidItem(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'sku', 'name', 'category', 'unit', 'standardCost', 'actualAvgCost', 'minStockLevel', 'itemKind', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedUser() && isValidId(itemId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /inventoryCounts/{countId} {
+      allow get: if isSignedIn() && isValidId(countId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(countId)
+        && isValidInventoryCount(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/warehouses/$(incoming().warehouseId))
+        && get(/databases/$(database)/documents/warehouses/$(incoming().warehouseId)).data.ownerId == request.auth.uid
+        && exists(/databases/$(database)/documents/items/$(incoming().itemId))
+        && get(/databases/$(database)/documents/items/$(incoming().itemId)).data.ownerId == request.auth.uid;
+      allow update: if isVerifiedUser()
+        && isValidId(countId)
+        && existing().ownerId == request.auth.uid
+        && isValidInventoryCount(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().warehouseId == existing().warehouseId
+        && incoming().itemId == existing().itemId
+        && incoming().periodKey == existing().periodKey
+        && (
+          isAdmin() ||
+          (
+            existing().status == 'open' && (
+              // Action 1: Update stocktaking figures & notes
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'unitCost', 'openingQty', 'purchasesInQty', 'transfersOutQty',
+                'theoreticalUsageQty', 'actualEndingQty', 'varianceReason', 'notes', 'updatedAt'
+              ]) ||
+              // Action 2: Audit and lock the period count
+              (
+                incoming().status == 'audited' &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'unitCost', 'openingQty', 'purchasesInQty', 'transfersOutQty',
+                  'theoreticalUsageQty', 'actualEndingQty', 'varianceReason', 'notes', 'status', 'updatedAt'
+                ])
+              )
+            )
+          )
+        );
+      allow delete: if isVerifiedUser()
+        && isValidId(countId)
+        && existing().ownerId == request.auth.uid
+        && (isAdmin() || existing().status == 'open');
+    }
+
+    match /recipes/{recipeId} {
+      allow get: if isSignedIn() && isValidId(recipeId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(recipeId)
+        && isValidRecipe(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(recipeId)
+        && existing().ownerId == request.auth.uid
+        && isValidRecipe(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'code', 'name', 'scope', 'outputItemId', 'batchYieldQty', 'yieldUnit',
+            'directLaborCost', 'overheadCost', 'sellingPrice', 'ingredients', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedUser() && isValidId(recipeId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /transfers/{transferId} {
+      allow get: if isSignedIn() && isValidId(transferId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(transferId)
+        && isValidTransfer(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/warehouses/$(incoming().fromWarehouseId))
+        && get(/databases/$(database)/documents/warehouses/$(incoming().fromWarehouseId)).data.ownerId == request.auth.uid
+        && exists(/databases/$(database)/documents/warehouses/$(incoming().toWarehouseId))
+        && get(/databases/$(database)/documents/warehouses/$(incoming().toWarehouseId)).data.ownerId == request.auth.uid
+        && exists(/databases/$(database)/documents/items/$(incoming().itemId))
+        && get(/databases/$(database)/documents/items/$(incoming().itemId)).data.ownerId == request.auth.uid;
+      allow update: if isVerifiedUser()
+        && isValidId(transferId)
+        && existing().ownerId == request.auth.uid
+        && isValidTransfer(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().status == 'pending' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['quantity', 'unitCost', 'transferDate', 'status', 'notes', 'updatedAt'])
+          )
+        );
+      allow delete: if isVerifiedUser()
+        && isValidId(transferId)
+        && existing().ownerId == request.auth.uid
+        && (isAdmin() || existing().status == 'pending');
+    }
+
+    match /productionBatches/{batchId} {
+      allow get: if isSignedIn() && isValidId(batchId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(batchId)
+        && isValidProductionBatch(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/recipes/$(incoming().recipeId))
+        && get(/databases/$(database)/documents/recipes/$(incoming().recipeId)).data.ownerId == request.auth.uid;
+      allow update: if isVerifiedUser()
+        && isValidId(batchId)
+        && existing().ownerId == request.auth.uid
+        && isValidProductionBatch(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().status == 'in_progress' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'actualYieldQty', 'actualMaterialCost', 'actualLaborOverhead', 'status', 'notes', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerifiedUser()
+        && isValidId(batchId)
+        && existing().ownerId == request.auth.uid
+        && (isAdmin() || existing().status == 'in_progress');
+    }
+  }
+}

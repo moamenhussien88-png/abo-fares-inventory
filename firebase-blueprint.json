@@ -1,0 +1,462 @@
+{
+  "entities": {
+    "Warehouse": {
+      "title": "Warehouse",
+      "description": "Factory or restaurant branch warehouse storing raw materials or finished Syrian food items.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "type": {
+          "type": "string",
+          "enum": ["factory_raw", "factory_finished", "restaurant_branch"]
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "managerName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "code", "name", "type", "location", "managerName", "createdAt", "updatedAt"]
+    },
+    "InventoryItem": {
+      "title": "InventoryItem",
+      "description": "Raw material, semi-finished factory product, finished dish, or packaging SKU.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sku": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "لحوم ودواجن",
+            "حبوب وبقوليات",
+            "زيوت وطحينة",
+            "بهارات وإضافات",
+            "منتجات مصنعة",
+            "تغليف ومستهلكات"
+          ]
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "standardCost": {
+          "type": "number"
+        },
+        "actualAvgCost": {
+          "type": "number"
+        },
+        "minStockLevel": {
+          "type": "number"
+        },
+        "itemKind": {
+          "type": "string",
+          "enum": ["raw", "semi_finished", "finished", "packaging"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "sku",
+        "name",
+        "category",
+        "unit",
+        "standardCost",
+        "actualAvgCost",
+        "minStockLevel",
+        "itemKind",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InventoryCountRecord": {
+      "title": "InventoryCountRecord",
+      "description": "Period stocktaking ledger linking warehouse, item, opening stock, purchases, transfers, theoretical usage, and actual ending count.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "periodKey": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}$",
+          "maxLength": 7
+        },
+        "warehouseId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "itemId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "unitCost": {
+          "type": "number"
+        },
+        "openingQty": {
+          "type": "number"
+        },
+        "purchasesInQty": {
+          "type": "number"
+        },
+        "transfersOutQty": {
+          "type": "number"
+        },
+        "theoreticalUsageQty": {
+          "type": "number"
+        },
+        "actualEndingQty": {
+          "type": "number"
+        },
+        "varianceReason": {
+          "type": "string",
+          "enum": ["none", "prep_waste", "spoilage", "count_error", "unrecorded_issue", "evaporation"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "audited"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "periodKey",
+        "warehouseId",
+        "itemId",
+        "unitCost",
+        "openingQty",
+        "purchasesInQty",
+        "transfersOutQty",
+        "theoreticalUsageQty",
+        "actualEndingQty",
+        "varianceReason",
+        "notes",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RecipeBOM": {
+      "title": "RecipeBOM",
+      "description": "Factory Bill of Materials or Restaurant dish recipe with ingredient breakdown, direct labor, overhead, and selling price.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "scope": {
+          "type": "string",
+          "enum": ["factory_bom", "restaurant_dish"]
+        },
+        "outputItemId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "batchYieldQty": {
+          "type": "number"
+        },
+        "yieldUnit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "directLaborCost": {
+          "type": "number"
+        },
+        "overheadCost": {
+          "type": "number"
+        },
+        "sellingPrice": {
+          "type": "number"
+        },
+        "ingredients": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "code",
+        "name",
+        "scope",
+        "outputItemId",
+        "batchYieldQty",
+        "yieldUnit",
+        "directLaborCost",
+        "overheadCost",
+        "sellingPrice",
+        "ingredients",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WarehouseTransfer": {
+      "title": "WarehouseTransfer",
+      "description": "Stock transfer order linking factory warehouses and restaurant branch warehouses.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "referenceNo": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "periodKey": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}$",
+          "maxLength": 7
+        },
+        "fromWarehouseId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "toWarehouseId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "itemId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "quantity": {
+          "type": "number"
+        },
+        "unitCost": {
+          "type": "number"
+        },
+        "transferDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "completed", "cancelled"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "referenceNo",
+        "periodKey",
+        "fromWarehouseId",
+        "toWarehouseId",
+        "itemId",
+        "quantity",
+        "unitCost",
+        "transferDate",
+        "status",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProductionBatch": {
+      "title": "ProductionBatch",
+      "description": "Factory manufacturing batch tracking planned vs actual yield and standard vs actual cost.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "batchCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "periodKey": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}$",
+          "maxLength": 7
+        },
+        "recipeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recipeName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "plannedQty": {
+          "type": "number"
+        },
+        "actualYieldQty": {
+          "type": "number"
+        },
+        "standardBatchCost": {
+          "type": "number"
+        },
+        "actualMaterialCost": {
+          "type": "number"
+        },
+        "actualLaborOverhead": {
+          "type": "number"
+        },
+        "batchDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "status": {
+          "type": "string",
+          "enum": ["in_progress", "completed"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "batchCode",
+        "periodKey",
+        "recipeId",
+        "recipeName",
+        "plannedQty",
+        "actualYieldQty",
+        "standardBatchCost",
+        "actualMaterialCost",
+        "actualLaborOverhead",
+        "batchDate",
+        "status",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/warehouses/{warehouseId}": {
+      "schema": { "$ref": "#/entities/Warehouse" },
+      "description": "Factory and restaurant branch warehouses."
+    },
+    "/items/{itemId}": {
+      "schema": { "$ref": "#/entities/InventoryItem" },
+      "description": "Master SKU catalog for raw materials, semi-finished factory outputs, and packaging."
+    },
+    "/inventoryCounts/{countId}": {
+      "schema": { "$ref": "#/entities/InventoryCountRecord" },
+      "description": "Period stocktaking records with opening stock, inflows, outflows, theoretical usage, and physical count."
+    },
+    "/recipes/{recipeId}": {
+      "schema": { "$ref": "#/entities/RecipeBOM" },
+      "description": "Factory BOM recipes and restaurant menu dish recipes."
+    },
+    "/transfers/{transferId}": {
+      "schema": { "$ref": "#/entities/WarehouseTransfer" },
+      "description": "Inter-warehouse transfer orders between factory and branches."
+    },
+    "/productionBatches/{batchId}": {
+      "schema": { "$ref": "#/entities/ProductionBatch" },
+      "description": "Factory manufacturing batches comparing planned vs actual yields and costs."
+    }
+  }
+}

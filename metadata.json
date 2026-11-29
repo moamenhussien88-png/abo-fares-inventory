@@ -1,0 +1,6 @@
+{
+  "name": "أبو فارس السوري — نظام التكاليف والمخازن",
+  "description": "منظومة إدارة تكاليف التصنيع والمطاعم وربط المخازن والجرد الفعلي وحساب العجوزات والانحرافات لمصنع ومطاعم أبو فارس السوري.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
